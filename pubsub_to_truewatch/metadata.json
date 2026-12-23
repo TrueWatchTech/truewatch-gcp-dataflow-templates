@@ -1,0 +1,107 @@
+{
+  "name": "Pub/Sub to TrueWatch",
+  "description": "Streams Cloud Logging entries (for example HTTP(S) load balancer logs) from a Pub/Sub subscription to TrueWatch DataWay as line protocol, in gzip batches. Undeliverable messages go to a dead-letter Pub/Sub topic.",
+  "streaming": true,
+  "supportsAtLeastOnce": true,
+  "supportsExactlyOnce": false,
+  "defaultStreamingMode": "AT_LEAST_ONCE",
+  "parameters": [
+    {
+      "name": "inputSubscription",
+      "label": "Input Pub/Sub subscription",
+      "helpText": "Pull subscription that receives the Cloud Logging sink output, in the form projects/<project>/subscriptions/<subscription>.",
+      "paramType": "PUBSUB_SUBSCRIPTION",
+      "regexes": ["^projects/[a-z0-9.:-]+/subscriptions/[A-Za-z][A-Za-z0-9._~%+-]{2,}$"]
+    },
+    {
+      "name": "deadLetterTopic",
+      "label": "Dead-letter Pub/Sub topic",
+      "helpText": "Topic for messages that could not be converted or delivered, in the form projects/<project>/topics/<topic>. Each message carries truewatch_error, truewatch_stage and truewatch_format attributes and can be replayed into the input subscription.",
+      "paramType": "PUBSUB_TOPIC",
+      "regexes": ["^projects/[a-z0-9.:-]+/topics/[A-Za-z][A-Za-z0-9._~%+-]{2,}$"]
+    },
+    {
+      "name": "site",
+      "label": "TrueWatch site",
+      "helpText": "Site id such as id1, ap1 or us1; data is sent to https://<site>-openway.truewatch.com. Set this or url, not both.",
+      "isOptional": true,
+      "regexes": ["^[a-z]{2,4}[0-9]{1,2}$"]
+    },
+    {
+      "name": "url",
+      "label": "DataWay URL",
+      "helpText": "DataWay base URL (https://<host>[:port]) instead of site, for a private DataWay or a fallback host. No query string.",
+      "isOptional": true,
+      "regexes": ["^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/-]*)?$"]
+    },
+    {
+      "name": "tokenSecretId",
+      "label": "Secret Manager secret holding the Client Token",
+      "helpText": "projects/<project>/secrets/<name>[/versions/<version>]. The secret value must be a TrueWatch Client Token (write-only). The worker service account needs roles/secretmanager.secretAccessor on it.",
+      "regexes": ["^projects/[a-z0-9.:-]+/secrets/[A-Za-z0-9_-]+(/versions/(latest|[0-9]+))?$"]
+    },
+    {
+      "name": "source",
+      "label": "TrueWatch log source",
+      "helpText": "Log source (line-protocol measurement). Default gcp_lb.",
+      "isOptional": true,
+      "regexes": ["^[A-Za-z][A-Za-z0-9_]{0,63}$"]
+    },
+    {
+      "name": "batchSize",
+      "label": "Maximum lines per request",
+      "helpText": "Default 500, range 1-10000.",
+      "isOptional": true,
+      "regexes": ["^[0-9]{1,5}$"]
+    },
+    {
+      "name": "batchMaxBytes",
+      "label": "Maximum uncompressed bytes per request",
+      "helpText": "Default 1048576 (1 MiB), range 65536-8388608.",
+      "isOptional": true,
+      "regexes": ["^[0-9]{5,7}$"]
+    },
+    {
+      "name": "batchMaxDelaySeconds",
+      "label": "Maximum buffering time in seconds",
+      "helpText": "A batch is sent when it is full or after this many seconds. Default 2.",
+      "isOptional": true,
+      "regexes": ["^[0-9]+([.][0-9]+)?$"]
+    },
+    {
+      "name": "numShards",
+      "label": "Batching shards",
+      "helpText": "Number of keys batches are spread over; bounds request parallelism. Default 16.",
+      "isOptional": true,
+      "regexes": ["^[0-9]{1,4}$"]
+    },
+    {
+      "name": "maxAttempts",
+      "label": "Attempts per request",
+      "helpText": "Attempts for 408, 429, 5xx and network errors before the lines go to the dead-letter topic. Default 5.",
+      "isOptional": true,
+      "regexes": ["^[0-9]{1,2}$"]
+    },
+    {
+      "name": "gzip",
+      "label": "Compress requests",
+      "helpText": "true or false. Default true.",
+      "isOptional": true,
+      "regexes": ["^(true|false)$"]
+    },
+    {
+      "name": "toHeadless",
+      "label": "Send to_headless=true",
+      "helpText": "Required for a Client Token. Default true.",
+      "isOptional": true,
+      "regexes": ["^(true|false)$"]
+    },
+    {
+      "name": "expandJsonPayload",
+      "label": "Expand jsonPayload into fields",
+      "helpText": "Also write scalar jsonPayload values (statusDetails, enforcedSecurityPolicy_outcome, ...) as fields. Default true.",
+      "isOptional": true,
+      "regexes": ["^(true|false)$"]
+    }
+  ]
+}

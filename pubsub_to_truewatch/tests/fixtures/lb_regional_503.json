@@ -1,0 +1,46 @@
+{
+  "insertId": "9z8y7x6w5v4u",
+  "logName": "projects/example-lb-project/logs/requests",
+  "timestamp": "2026-11-20T03:16:27.62577Z",
+  "receiveTimestamp": "2026-11-20T03:16:31.15568806Z",
+  "severity": "WARNING",
+  "resource": {
+    "type": "http_external_regional_lb_rule",
+    "labels": {
+      "backend_name": "",
+      "backend_scope": "UNKNOWN",
+      "backend_target_name": "api-backend",
+      "backend_target_type": "BACKEND_SERVICE",
+      "forwarding_rule_name": "api-fr",
+      "matched_url_path_rule": "UNMATCHED",
+      "network_name": "default",
+      "project_id": "example-lb-project",
+      "region": "asia-east1",
+      "target_proxy_name": "api-proxy",
+      "url_map_name": "api-url-map"
+    }
+  },
+  "httpRequest": {
+    "requestMethod": "POST",
+    "requestUrl": "http://api.example.com/v1/items?filter=name=\"x y\"&path=C:\\tmp",
+    "requestSize": "201",
+    "status": 503,
+    "responseSize": "155",
+    "userAgent": "Go-http-client/1.1",
+    "remoteIp": "198.51.100.7:49194",
+    "latency": "0.001115s",
+    "protocol": "HTTP/1.1"
+  },
+  "jsonPayload": {
+    "@type": "type.googleapis.com/google.cloud.loadbalancing.type.LoadBalancerLogEntry",
+    "backendTargetProjectNumber": "projects/123456789012",
+    "enforcedSecurityPolicy": {
+      "configuredAction": "THROTTLE",
+      "name": "rate-policy",
+      "outcome": "ACCEPT",
+      "priority": 2147483646,
+      "rateLimitAction": {"key": "198.51.100.7", "outcome": "RATE_LIMIT_THRESHOLD_CONFORM"}
+    },
+    "proxyStatus": "error=\"destination_unavailable\"; details=\"failed_to_pick_backend\""
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "insertId": "1a2b3c4d5e6f7g",
+  "logName": "projects/example-lb-project/logs/requests",
+  "timestamp": "2026-11-20T03:15:00.867759Z",
+  "receiveTimestamp": "2026-11-20T03:15:01.755764847Z",
+  "severity": "INFO",
+  "trace": "projects/example-lb-project/traces/0123456789abcdef0123456789abcdef",
+  "spanId": "0123456789abcdef",
+  "resource": {
+    "type": "http_load_balancer",
+    "labels": {
+      "backend_service_name": "web-backend",
+      "forwarding_rule_name": "web-fr-https",
+      "project_id": "example-lb-project",
+      "target_proxy_name": "web-target-proxy",
+      "url_map_name": "web-url-map",
+      "zone": "global"
+    }
+  },
+  "httpRequest": {
+    "requestMethod": "GET",
+    "requestUrl": "https://shop.example.com/api/v1/ping?a=1,b=2",
+    "requestSize": "1012",
+    "status": 200,
+    "responseSize": "307",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ExampleBrowser/1.0",
+    "remoteIp": "203.0.113.10",
+    "serverIp": "10.10.0.5",
+    "latency": "0.006023s",
+    "protocol": "HTTP/1.1",
+    "cacheLookup": true,
+    "cacheHit": false
+  },
+  "jsonPayload": {
+    "@type": "type.googleapis.com/google.cloud.loadbalancing.type.LoadBalancerLogEntry",
+    "backendTargetProjectNumber": "projects/123456789012",
+    "cacheDecision": ["RESPONSE_HAS_CONTENT_TYPE", "CACHE_MODE_USE_ORIGIN_HEADERS"],
+    "enforcedSecurityPolicy": {
+      "configuredAction": "ALLOW",
+      "name": "edge-policy",
+      "outcome": "ACCEPT",
+      "priority": 2147483647
+    },
+    "remoteIp": "203.0.113.10",
+    "securityPolicyRequestData": {
+      "remoteIpInfo": {"regionCode": "TW"},
+      "tlsJa3Fingerprint": "00000000000000000000000000000000"
+    },
+    "statusDetails": "response_sent_by_backend"
+  }
+}

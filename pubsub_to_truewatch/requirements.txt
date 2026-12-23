@@ -1,0 +1,6 @@
+# Runtime dependencies of the template, pinned. The Beam SDK base image already contains
+# apache-beam 2.77.0; pip treats this line as satisfied and installs only what is missing.
+# Beam 2.77.0 (2026-10-07), not 2.78.0 (2026-11-17): pins are at least 14 days old. Transitive
+# versions for local runs are fixed in requirements-lock.txt (for example regex 2026.9.29).
+apache-beam[gcp]==2.77.0
+google-cloud-secret-manager==2.32.0

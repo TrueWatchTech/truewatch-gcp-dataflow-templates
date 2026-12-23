@@ -1,0 +1,43 @@
+{
+  "insertId": "q1w2e3r4t5y6",
+  "logName": "projects/example-lb-project/logs/requests",
+  "timestamp": "2026-11-20T03:17:32.061039Z",
+  "receiveTimestamp": "2026-11-20T03:17:33.457621996Z",
+  "severity": "WARNING",
+  "trace": "projects/example-lb-project/traces/fedcba9876543210fedcba9876543210",
+  "spanId": "fedcba9876543210",
+  "resource": {
+    "type": "http_load_balancer",
+    "labels": {
+      "backend_service_name": "web-backend",
+      "forwarding_rule_name": "web-fr-http",
+      "project_id": "example-lb-project",
+      "target_proxy_name": "web-http-proxy",
+      "url_map_name": "web-url-map",
+      "zone": "global"
+    }
+  },
+  "httpRequest": {
+    "requestMethod": "GET",
+    "requestUrl": "http://shop.example.com/admin",
+    "requestSize": "488",
+    "status": 403,
+    "responseSize": "258",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ExampleBrowser/2.0",
+    "remoteIp": "203.0.113.99",
+    "latency": "0.102957s"
+  },
+  "jsonPayload": {
+    "@type": "type.googleapis.com/google.cloud.loadbalancing.type.LoadBalancerLogEntry",
+    "backendTargetProjectNumber": "projects/123456789012",
+    "cacheDecision": ["RESPONSE_HAS_CONTENT_TYPE", "REQUEST_HAS_IF_NONE_MATCH"],
+    "enforcedSecurityPolicy": {
+      "configuredAction": "DENY",
+      "name": "block-admin",
+      "outcome": "DENY",
+      "priority": 1000
+    },
+    "remoteIp": "203.0.113.99",
+    "statusDetails": "denied_by_security_policy"
+  }
+}
