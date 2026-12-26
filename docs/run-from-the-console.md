@@ -12,8 +12,8 @@ list of error reasons are in the README too.
 
 Create these first. The README has the commands:
 [Set up the Google Cloud resources](../README.md#set-up-the-google-cloud-resources), then
-[Build your own copy](../README.md#build-your-own-copy) for the template spec and image (a hosted copy is not
-available yet). Terms such as Client Token, site and DataWay are explained in
+either [Use the hosted template](../README.md#use-the-hosted-template) or
+[Build your own copy](../README.md#build-your-own-copy) for the template spec and image. Terms such as Client Token, site and DataWay are explained in
 [Terms](../README.md#terms).
 
 | Item | Why | Check it exists |
@@ -115,16 +115,17 @@ You, as the person filling the form, need permission to create Dataflow jobs and
 
     ![Temp location, labels and Streaming Engine](images/console/09-temp-labels-streaming-engine.jpg)
 
-13. Set **Streaming mode** to **At least once** if the form offers it. If the field is not shown, enter
-    `streaming_mode_at_least_once` in **Additional experiments**. The template delivers at least once in any
-    case, and exactly-once mode adds cost without changing that. The template declares at-least-once as its
-    default, but the tested launch ran in exactly-once mode (step 16), so set it explicitly. Check the result
-    in step 16. See [Streaming mode](../README.md#streaming-mode-choose-at-least-once) in the README.
+13. Set **Streaming mode** to **At least once** (see Google's
+    [streaming modes guide](https://cloud.google.com/dataflow/docs/guides/streaming-modes)). The template
+    delivers at least once in any case, and exactly-once mode adds cost without changing that. Set it
+    explicitly even though the template declares at-least-once as its default, and check the result in
+    step 16. See [Streaming mode](../README.md#streaming-mode-choose-at-least-once) in the README.
 
 14. Enter the template image in **SDK Container Image**, pinned by digest:
-    `<region>-docker.pkg.dev/<project-id>/<repo>/pubsub-to-truewatch@sha256:<digest>`. Pinning keeps the
+    `<region>-docker.pkg.dev/<project-id>/<repo>/pubsub-to-truewatch@sha256:<digest>` for your own copy, or
+    the hosted image from [Use the hosted template](../README.md#use-the-hosted-template). Pinning keeps the
     workers on the image you tested. The README shows
-    [how to find the digest](../README.md#build-your-own-copy).
+    [how to find the digest](../README.md#build-your-own-copy) of your own copy.
 
     ![SDK container image](images/console/10-sdk-container-image.jpg)
 
@@ -136,8 +137,8 @@ You, as the person filling the form, need permission to create Dataflow jobs and
 
 16. After a few minutes the status changes to `Running`, workers start, and the graph shows Read, Convert and the
     delivery steps. Elements per second stay at 0 until messages arrive. In **Job info**, check that
-    **Streaming Engine** is `Enabled` and read **Streaming Mode**. The screenshot is from the tested launch, which ran as
-    `Exactly once`; with the step 13 setting, expect `At least once` (not yet confirmed).
+    **Streaming Engine** is `Enabled` and that **Streaming Mode** is `At least once`. If it shows `Exactly once`, as
+    in the screenshot, the job works; it just costs more.
 
     ![Job running](images/console/12-job-running.jpg)
 
@@ -180,9 +181,9 @@ Dead letters can be replayed into the input topic once the cause is fixed; see
 
 ## 8. Change, stop and clean up
 
-To change parameters or the image, the form offers **Update Running Job**, but updating has not been tested
-with this template. Until it is, drain the job (below) and launch a new one; unread messages wait on the
-subscription.
+To change parameters or the image, launch a replacement job as described in
+[Update, drain or stop the job](../README.md#update-drain-or-stop-the-job) in the README. If Dataflow finds the
+new job incompatible, drain the job (below) and launch a new one; unread messages wait on the subscription.
 
 20. To stop the job without losing buffered data, open it and choose **Stop > Drain**. Choose **Cancel** only if
     you accept losing what is buffered. Wait for the state `Drained` or `Cancelled`.

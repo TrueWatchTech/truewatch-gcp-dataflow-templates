@@ -116,13 +116,48 @@ def test_regexes_mean_the_same_in_javascript(flags):
     assert not wrong and not errors, wrong + errors
 
 
+def _build_commands(text):
+    """Every ``gcloud builds submit`` command, backslash-continued lines joined into one."""
+    joined = re.sub(r"\\\n", " ", text)
+    return [l for l in joined.splitlines() if l.strip().startswith("gcloud builds submit")]
+
+
+def _host_docker_problems(text):
+    submits = _build_commands(text)
+    if not submits:
+        return ["README has no build command"]
+    problems = []
+    for cmd in submits:
+        if "--tag" in cmd:
+            problems.append(f"uses --tag (host Docker): {cmd}")
+        # The README runs from the repository root, so the path may carry a directory.
+        if not re.search(r"--config[=\s]+(\S*/)?cloudbuild\.yaml(\s|$)", cmd):
+            problems.append(f"does not build with --config cloudbuild.yaml: {cmd}")
+    return problems
+
+
 def test_readme_build_does_not_use_host_docker():
     readme = (HERE.parent / "README.md").read_text()
-    submits = [l for l in readme.splitlines() if l.strip().startswith("gcloud builds submit")]
-    assert submits, "README has no build command"
-    for line in submits:
-        assert "--tag" not in line, line
-        assert "--config cloudbuild.yaml" in line, line
+    problems = _host_docker_problems(readme)
+    assert not problems, problems
+
+
+@pytest.mark.parametrize("text", [
+    # --tag on a continued line
+    'gcloud builds submit pubsub_to_truewatch --project "$PROJECT" \\\n'
+    '  --config pubsub_to_truewatch/cloudbuild.yaml \\\n'
+    '  --tag "$IMAGE"\n',
+    # no --config
+    'gcloud builds submit pubsub_to_truewatch --project "$PROJECT" \\\n'
+    '  --substitutions "_IMAGE=$IMAGE"\n',
+    # --config names another file
+    'gcloud builds submit pubsub_to_truewatch \\\n'
+    '  --config pubsub_to_truewatch/cloudbuild-old.yaml\n',
+    # no build command at all
+    "docker build -t x .\n",
+])
+def test_host_docker_check_catches_bad_build_commands(text):
+    assert _host_docker_problems(text)
 
 
 def test_cloudbuild_builds_in_buildkit_with_gzip_layers():
