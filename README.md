@@ -6,11 +6,8 @@ Google Cloud Dataflow templates that send data to [TrueWatch](https://www.truewa
 |---|---|
 | [Pub/Sub to TrueWatch](#pubsub-to-truewatch) (`pubsub_to_truewatch/`) | Streams Cloud Logging entries, such as HTTP(S) load balancer logs, from a Pub/Sub subscription to TrueWatch. Python Flex template. |
 
-Status: **pre-release (0.1.0).** The template has been built and launched from the Google Cloud console in a
-test project, and it delivered sample load balancer logs to a TrueWatch workspace. Launching with `gcloud` or the
-REST API, updating a running job and draining it have not been run yet. It has not been load-tested,
-and it is not yet published to a public Cloud Storage bucket, so for now you build your own copy (see
-[Build your own copy](#build-your-own-copy)). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Status: **pre-release (0.1.0).** You can run the copy TrueWatch hosts (see [Use the hosted template](#use-the-hosted-template)) or build your
+own (see [Build your own copy](#build-your-own-copy)). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Step-by-step console walkthrough with screenshots: [docs/run-from-the-console.md](docs/run-from-the-console.md).
 
@@ -50,8 +47,8 @@ filter.
 
 You need, in the project that runs the job:
 
-- These APIs enabled: Dataflow, Compute Engine, Pub/Sub, Cloud Logging, Secret Manager. To build the template
-  yourself, also Cloud Build and Artifact Registry. The commands below enable them.
+- These APIs enabled: Dataflow, Compute Engine, Pub/Sub, Cloud Logging, Secret Manager and Artifact Registry,
+  and Cloud Build to build the template yourself. The commands below enable them.
 - Load balancer request logging turned on for the backend services you want to send. It is off by default for
   new backend services.
 - A Pub/Sub topic that a Log Router sink writes to, and a **pull** subscription on it.
@@ -70,7 +67,7 @@ Worker service account roles:
 | Dataflow Worker (`roles/dataflow.worker`) | project |
 | Logs Writer (`roles/logging.logWriter`) | project |
 | Storage Object Admin (`roles/storage.objectAdmin`) | the staging and temp bucket |
-| Artifact Registry Reader (`roles/artifactregistry.reader`) | the repository holding the template image |
+| Artifact Registry Reader (`roles/artifactregistry.reader`) | the repository holding the template image (only when you build your own copy) |
 | Pub/Sub Subscriber (`roles/pubsub.subscriber`) | the input subscription |
 | Pub/Sub Publisher (`roles/pubsub.publisher`) | the dead-letter topic |
 | Secret Manager Secret Accessor (`roles/secretmanager.secretAccessor`) | the token secret |
@@ -81,8 +78,7 @@ The person who launches the job needs permission to create Dataflow jobs (for ex
 ### Set up the Google Cloud resources
 
 Run these from a shell with the Google Cloud CLI, signed in as someone who can enable APIs, create resources
-and grant roles in the project. Set the variables once; every later command on this page uses them. The
-commands follow the Google Cloud CLI reference; this exact sequence has not been run as one script.
+and grant roles in the project. Set the variables once; every later command on this page uses them.
 
 ```bash
 PROJECT=<project-id>          # project that runs the job
@@ -102,7 +98,7 @@ gcloud services enable dataflow.googleapis.com compute.googleapis.com pubsub.goo
 gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location "$REGION" \
   --uniform-bucket-level-access
 gcloud artifacts repositories create "$REPO" --project "$PROJECT" --location "$REGION" \
-  --repository-format docker
+  --repository-format docker --immutable-tags
 
 # 3. Worker service account.
 gcloud iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "Pub/Sub to TrueWatch worker"
@@ -113,14 +109,19 @@ gcloud pubsub subscriptions create tw-logs-sub --topic tw-logs --project "$PROJE
 gcloud pubsub topics create tw-logs-dlq --project "$PROJECT"
 gcloud pubsub subscriptions create tw-logs-dlq-sub --topic tw-logs-dlq --project "$PROJECT"
 
-# 5. The Client Token, read from stdin so it does not land in your shell history file.
+# 5. The Client Token. Paste it at the hidden prompt: it is not shown on screen and does not land in
+#    your shell history. Works in bash and zsh.
 gcloud secrets create tw-client-token --project "$PROJECT" --replication-policy automatic
-printf '%s' "<client-token>" | gcloud secrets versions add tw-client-token --project "$PROJECT" --data-file=-
+printf 'Client Token: '; read -rs TW_TOKEN; printf '\n'
+printf '%s' "$TW_TOKEN" | gcloud secrets versions add tw-client-token --project "$PROJECT" --data-file=-
+unset TW_TOKEN
 
-# 6. Worker roles, each on the narrowest resource.
-for ROLE in roles/dataflow.worker roles/logging.logWriter; do
-  gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$ROLE"
-done
+# 6. Worker roles, each on the narrowest resource. Right after the account is created, a binding can
+#    answer that the account does not exist; wait a minute and run that line again.
+gcloud projects add-iam-policy-binding "$PROJECT" --project "$PROJECT" \
+  --member "serviceAccount:$SA" --role roles/dataflow.worker --condition None
+gcloud projects add-iam-policy-binding "$PROJECT" --project "$PROJECT" \
+  --member "serviceAccount:$SA" --role roles/logging.logWriter --condition None
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member "serviceAccount:$SA" --role roles/storage.objectAdmin
 gcloud artifacts repositories add-iam-policy-binding "$REPO" --project "$PROJECT" --location "$REGION" \
@@ -161,8 +162,7 @@ gcloud pubsub topics add-iam-policy-binding tw-logs --project "$PROJECT" \
 ```
 
 The converter does not depend on the load balancer type: it maps whatever `resource.type` and
-`resource.labels` the entry carries (the tests include a global and a regional external sample). Only the
-global external sample has been seen end to end.
+`resource.labels` the entry carries (the tests include a global and a regional external sample).
 
 To send only part of the traffic, either lower `--logging-sample-rate` on the backend service, or add
 `sample(insertId, 0.1)` to the sink filter (about 10 %). A sink sends only entries written after it is
@@ -179,28 +179,82 @@ gcloud compute networks subnets update <subnetwork> --project "$PROJECT" --regio
 
 ### Get the template
 
-#### Use the hosted template (not available yet)
+#### Use the hosted template
 
-> **Placeholder.** TrueWatch plans to publish built copies of this template in a public Cloud Storage bucket.
-> When that happens, this section will give the template spec path and the image for each version, and you
-> can skip [Build your own copy](#build-your-own-copy). Until then, build your own.
+TrueWatch publishes built copies of this template that anyone can read. With them you can skip
+[Build your own copy](#build-your-own-copy): you do not build an image or keep a repository of your own.
+
+| Version | Template spec | Image (pin by digest) |
+|---|---|---|
+| 0.1.0 | `gs://truewatch-dataflow-templates/0.1.0/flex/PubSub_to_TrueWatch.json` | `asia-docker.pkg.dev/truewatch-saas-public/dataflow-templates/pubsub-to-truewatch@sha256:9821fb752868a34e3347401ec8965332ad03b56f040a823f1cd1b9699b1b7835` (tag `0.1.0`) |
+
+The spec bucket and the image repository are in Google Cloud's `asia` multi-region. You can run the job in
+any region; workers outside Asia pull the image across regions, which makes start-up slower.
+
+You still need, in your own project, everything in
+[Set up the Google Cloud resources](#set-up-the-google-cloud-resources) except the Docker repository
+(`gcloud artifacts repositories create` in step 2) and its Artifact Registry Reader binding in step 6. The
+bucket (`$BUCKET`) is then only for Dataflow staging and temp files.
+
+Run the hosted template:
+
+```bash
+HOSTED_SPEC=gs://truewatch-dataflow-templates/0.1.0/flex/PubSub_to_TrueWatch.json
+HOSTED_IMAGE=asia-docker.pkg.dev/truewatch-saas-public/dataflow-templates/pubsub-to-truewatch@sha256:9821fb752868a34e3347401ec8965332ad03b56f040a823f1cd1b9699b1b7835
+
+gcloud dataflow flex-template run "pubsub-to-truewatch-$(date +%Y%m%d-%H%M%S)" \
+  --project "$PROJECT" --region "$REGION" \
+  --template-file-gcs-location "$HOSTED_SPEC" \
+  --service-account-email "$SA" \
+  --staging-location "gs://$BUCKET/staging" \
+  --temp-location "gs://$BUCKET/temp" \
+  --enable-streaming-engine \
+  --additional-experiments streaming_mode_at_least_once \
+  --num-workers 1 --max-workers 1 --worker-machine-type e2-standard-2 \
+  --parameters "inputSubscription=projects/$PROJECT/subscriptions/tw-logs-sub,deadLetterTopic=projects/$PROJECT/topics/tw-logs-dlq,site=<site>,tokenSecretId=projects/$PROJECT/secrets/tw-client-token,sdk_container_image=$HOSTED_IMAGE"
+```
+
+`sdk_container_image` makes the workers run the template image itself, so they install nothing at start-up;
+keep it. One `e2-standard-2` worker is enough to start; raise `--max-workers` to let Dataflow add workers
+(see [Scaling and cost](#scaling-and-cost)). The `0.1.0` tag cannot be moved (the repository uses immutable
+tags), and the digest above is the image the 0.1.0 spec names. In the console, enter the spec path without the
+`gs://` prefix and the image in **SDK Container Image** (see [Console](#console)).
+
+Rights for the hosted template. The worker service account needs no role in TrueWatch's project: the spec
+and the image are readable by anyone. In your own project it needs the roles in
+[Before you start](#before-you-start) except Artifact Registry Reader, which leaves these six:
+
+| Role | Granted on |
+|---|---|
+| Dataflow Worker (`roles/dataflow.worker`) | your project |
+| Logs Writer (`roles/logging.logWriter`) | your project |
+| Storage Object Admin (`roles/storage.objectAdmin`) | the staging and temp bucket |
+| Pub/Sub Subscriber (`roles/pubsub.subscriber`) | the input subscription |
+| Pub/Sub Publisher (`roles/pubsub.publisher`) | the dead-letter topic |
+| Secret Manager Secret Accessor (`roles/secretmanager.secretAccessor`) | the token secret |
+
+A new version gets a new spec path and a new image tag. Changes per version are in
+[CHANGELOG.md](CHANGELOG.md).
 
 #### Build your own copy
 
 Uses the variables from [Set up the Google Cloud resources](#set-up-the-google-cloud-resources). Run from the
-root of a clone of this repository. The build was run once, in a test project, with an
-equivalent configuration.
+root of a clone of this repository.
 
 ```bash
 IMAGE=$REGION-docker.pkg.dev/$PROJECT/$REPO/pubsub-to-truewatch:$VER
 
-cd pubsub_to_truewatch
 # Not --tag: the base images use zstd layers, which the Cloud Build host Docker cannot unpack.
 # cloudbuild.yaml builds in a pinned BuildKit container and pushes gzip layers.
-gcloud builds submit --project "$PROJECT" --config cloudbuild.yaml --substitutions _IMAGE="$IMAGE" .
-gcloud dataflow flex-template build "gs://$BUCKET/$VER/flex/PubSub_to_TrueWatch.json" \
-  --project "$PROJECT" --image "$IMAGE" --sdk-language PYTHON --metadata-file metadata.json
-cd ..
+gcloud builds submit pubsub_to_truewatch --project "$PROJECT" \
+  --config pubsub_to_truewatch/cloudbuild.yaml --substitutions "_IMAGE=$IMAGE"
+
+# Pin the template spec and the workers to the exact image you built.
+DIGEST=$(gcloud artifacts docker images describe "$IMAGE" --project "$PROJECT" --format='value(image_summary.digest)')
+IMAGE_DIGEST=$REGION-docker.pkg.dev/$PROJECT/$REPO/pubsub-to-truewatch@$DIGEST
+
+gcloud dataflow flex-template build "gs://$BUCKET/$VER/flex/PubSub_to_TrueWatch.json" --project "$PROJECT" \
+  --image "$IMAGE_DIGEST" --sdk-language PYTHON --metadata-file pubsub_to_truewatch/metadata.json
 ```
 
 The template spec is now at `gs://$BUCKET/$VER/flex/PubSub_to_TrueWatch.json`.
@@ -209,19 +263,6 @@ Cloud Build pushes the image with its own service account. In the same project, 
 include pushing to Artifact Registry. If the push is refused, grant that account Artifact Registry Writer
 (`roles/artifactregistry.writer`) on the repository. On projects that started using Cloud Build recently, the
 default build account is the Compute Engine default service account.
-
-Find the image digest, so you can pin the workers to the exact image you built:
-
-```bash
-gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/$REPO/pubsub-to-truewatch" \
-  --include-tags --project "$PROJECT"
-```
-
-Take the `sha256:...` digest of the row whose tags include `0.1.0` and set:
-
-```bash
-IMAGE_DIGEST=$REGION-docker.pkg.dev/$PROJECT/$REPO/pubsub-to-truewatch@sha256:<digest>
-```
 
 ### Template parameters
 
@@ -269,21 +310,19 @@ Dataflow runs streaming jobs in exactly-once or at-least-once mode. Choose **at 
   exactly-once mode does not prevent duplicates in TrueWatch. It only adds Dataflow cost and latency.
 - The template's `metadata.json` declares at-least-once as the only supported mode and the default
   (`supportsAtLeastOnce: true`, `supportsExactlyOnce: false`, `defaultStreamingMode: AT_LEAST_ONCE`).
-- Even so, the one tested console launch ran in **Exactly once** mode (**Job info > Streaming Mode**, see the
-  screenshot in [step 16 of the walkthrough](docs/run-from-the-console.md#6-check-that-it-works)). The job
-  worked, but the declared default did not take effect there. So do not rely on the default: set the mode
-  explicitly as shown below, and check **Streaming Mode** in **Job info** after launch. If it still shows
-  exactly once, the job works; it just costs more.
+- A console launch can still start in **Exactly once** mode (**Job info > Streaming Mode**, see the
+  screenshot in [step 16 of the walkthrough](docs/run-from-the-console.md#6-check-that-it-works)). So do not
+  rely on the default: set the mode explicitly as shown below, and check **Streaming Mode** in **Job info**
+  after launch. If it shows exactly once, the job works; it just costs more.
 
-At-least-once mode needs Streaming Engine, which the commands below turn on. The explicit setting below has not
-been run with this template yet.
+At-least-once mode needs Streaming Engine, which the commands below turn on.
 
 #### Console
 
 Dataflow > Jobs > **Create job from template** > **Dataflow template: Custom Template**, then enter the template
 path without the `gs://` prefix. The form loads the parameters above. Set **Streaming mode** to
-**At least once** if the form offers it; otherwise enter `streaming_mode_at_least_once` in
-**Additional experiments**. Full walkthrough: [docs/run-from-the-console.md](docs/run-from-the-console.md).
+**At least once** (see Google's [streaming modes guide](https://cloud.google.com/dataflow/docs/guides/streaming-modes)).
+Full walkthrough: [docs/run-from-the-console.md](docs/run-from-the-console.md).
 
 #### gcloud
 
@@ -296,12 +335,8 @@ gcloud dataflow flex-template run "pubsub-to-truewatch-$(date +%Y%m%d-%H%M%S)" \
   --temp-location "gs://$BUCKET/temp" \
   --enable-streaming-engine \
   --additional-experiments streaming_mode_at_least_once \
-  --max-workers 3 \
-  --parameters inputSubscription=projects/$PROJECT/subscriptions/tw-logs-sub \
-  --parameters deadLetterTopic=projects/$PROJECT/topics/tw-logs-dlq \
-  --parameters site=<site> \
-  --parameters tokenSecretId=projects/$PROJECT/secrets/tw-client-token \
-  --parameters sdk_container_image="$IMAGE_DIGEST"
+  --num-workers 1 --max-workers 1 --worker-machine-type e2-standard-2 \
+  --parameters "inputSubscription=projects/$PROJECT/subscriptions/tw-logs-sub,deadLetterTopic=projects/$PROJECT/topics/tw-logs-dlq,site=<site>,tokenSecretId=projects/$PROJECT/secrets/tw-client-token,sdk_container_image=$IMAGE_DIGEST"
 ```
 
 `sdk_container_image` makes the workers run the template image itself, pinned by digest, so they run the image
@@ -339,10 +374,8 @@ POST https://dataflow.googleapis.com/v1b3/projects/<project-id>/locations/<regio
 }
 ```
 
-Field names are from the Dataflow REST reference for `flexTemplates.launch`.
-
-What has been run: the console launch, with Streaming Engine on, in exactly-once mode. Not yet run: the
-gcloud command above as written, the REST call, and an explicit at-least-once setting.
+Field names are from the Dataflow REST reference for
+[`flexTemplates.launch`](https://cloud.google.com/dataflow/docs/reference/rest/v1b3/projects.locations.flexTemplates/launch).
 
 ### Check that logs arrive
 
@@ -421,7 +454,7 @@ That template is itself a streaming job: when the dead-letter backlog reaches 0,
 (`gcloud dataflow jobs drain <job-id> --region "$REGION"`). It needs a worker account that can read the
 dead-letter subscription and publish to the input topic. Google's page for that template does not say whether
 message attributes are kept; its source passes whole messages through. Replay a few messages first and check
-that the attributes arrived. This replay has not been run with this template.
+that the attributes arrived.
 
 ### Troubleshooting
 
@@ -462,7 +495,7 @@ At the `send` stage: `dataway_status_<code>` (with `_after_<n>_attempts` for ret
 
 ### Scaling and cost
 
-No throughput figure has been measured for this template yet. Start small and let autoscaling add workers:
+Start small and let autoscaling add workers:
 
 - One worker is enough to start with moderate volume; set `--max-workers` as a cost ceiling.
 - `numShards` bounds parallel requests across the whole job. Raise it if delivery falls behind while workers
@@ -478,9 +511,8 @@ data under your TrueWatch plan.
 ### Update, drain or stop the job
 
 - **Change parameters or the image:** launch again with the same job name and `--update` (gcloud) or
-  `"update": true` (REST); in the console form, **Update Running Job**. Dataflow checks that the new graph is
-  compatible. Not yet tested with this template. Until it is, the safe way is to drain the job and launch a new
-  one: unread messages wait on the subscription.
+  `"update": true` in `launchParameter` (REST). Dataflow checks that the new graph is compatible
+  ([Google's guide](https://cloud.google.com/dataflow/docs/guides/updating-a-pipeline)). If it is not, drain the job and launch a new one: unread messages wait on the subscription.
 - **Stop without losing buffered data:** `gcloud dataflow jobs drain <job-id> --region <region>`. Draining stops
   reading new messages and finishes what is in flight; unread messages stay on the subscription for the next job.
 - **Stop at once:** `gcloud dataflow jobs cancel <job-id> --region <region>`. Batches still buffered in the job
