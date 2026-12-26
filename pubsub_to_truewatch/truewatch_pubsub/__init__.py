@@ -4,5 +4,5 @@ The modules convert, batching, sender and config are plain Python and do not imp
 so they can be tested without a runner. pipeline wires them into a Beam streaming pipeline.
 """
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 USER_AGENT = "truewatch-dataflow-templates/pubsub_to_truewatch/" + VERSION

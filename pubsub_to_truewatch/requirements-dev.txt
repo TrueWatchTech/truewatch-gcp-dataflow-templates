@@ -1,3 +1,4 @@
 # Local development and tests. Install with:
 #   pip install -r requirements.txt -r requirements-dev.txt -c requirements-lock.txt
-pytest==9.2.0
+# The version the Beam SDK base image ships, so requirements-lock.txt (the image's list) can constrain it.
+pytest==9.1.1

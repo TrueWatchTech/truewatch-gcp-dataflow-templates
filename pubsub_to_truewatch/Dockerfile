@@ -6,21 +6,24 @@
 #   launcher  gcr.io/dataflow-templates-base/python312-template-launcher-base, tag 20261104-rc00.
 #             Every dated tag Google publishes for this base image carries an "rc" suffix; there is
 #             no dated tag without one, so the suffix does not mean a pre-release was picked over a release.
-#   SDK       apache/beam_python3.12_sdk:2.77.0.
+#   SDK       apache/beam_python3.12_sdk:2.78.0 (ships pillow 13.0.0 and orjson 3.12.0; Python 3.12.16).
 
 FROM gcr.io/dataflow-templates-base/python312-template-launcher-base:20261104-rc00@sha256:34bf679ffe6e0c588121d05ee19b825301345b642d6aef94589d1bdfdf11e51a AS template_launcher
 
-FROM apache/beam_python3.12_sdk:2.77.0@sha256:359e2b669741f12a9b557793e9d47cf755e69f3ef714dc2831154d12bd27a662
+FROM apache/beam_python3.12_sdk:2.78.0@sha256:bf536d721f825259329a396a20947b81ce8d0bbe08472b26f3f149c9957c1e56
 
 ARG WORKDIR=/template
 WORKDIR ${WORKDIR}
 
-COPY requirements.txt setup.py main.py ./
+COPY requirements.txt requirements-lock.txt check_lock.py setup.py main.py ./
 COPY truewatch_pubsub ./truewatch_pubsub
 
+# check_lock.py fails the build (before any push) when the image's packages differ from
+# requirements-lock.txt, so the lock always describes this image.
 RUN pip install --no-cache-dir -r requirements.txt \
  && pip install --no-cache-dir --no-deps . \
- && pip check
+ && pip check \
+ && python check_lock.py requirements-lock.txt
 
 COPY --from=template_launcher /opt/google/dataflow/python_template_launcher /opt/google/dataflow/python_template_launcher
 

@@ -4,7 +4,7 @@ import setuptools
 
 setuptools.setup(
     name="truewatch-pubsub-to-truewatch",
-    version="0.1.0",
+    version="0.1.1",
     packages=["truewatch_pubsub"],
     python_requires=">=3.11",
 )
